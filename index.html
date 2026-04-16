@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AsciiVision</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&family=Manrope:wght@300;600&display=swap" rel="stylesheet">
+
+<style>
+body {
+    margin:0;
+    font-family:'Manrope',sans-serif;
+    background:#0e0e0e;
+    color:white;
+    overflow:hidden;
+}
+
+/* ---------- NAV ---------- */
+nav {
+    position:fixed;
+    top:0;
+    width:100%;
+    padding:20px 40px;
+    display:flex;
+    justify-content:space-between;
+    background:rgba(0,0,0,0.6);
+    backdrop-filter:blur(20px);
+    z-index:10;
+}
+
+/* ---------- HERO ---------- */
+.hero {
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    transition:opacity 0.6s ease;
+}
+
+.hero.hidden {
+    opacity:0;
+    pointer-events:none;
+}
+
+h1 {
+    font-family:'Space Grotesk';
+    font-size:72px;
+    line-height:1.1;
+}
+
+.highlight {
+    color:#81ecff;
+    font-style:italic;
+}
+
+/* ---------- BUTTONS ---------- */
+.btn {
+    padding:14px 28px;
+    border-radius:12px;
+    border:none;
+    cursor:pointer;
+    font-size:16px;
+    transition:0.25s;
+}
+
+.primary {
+    background:linear-gradient(135deg,#81ecff,#00e3fd);
+    color:#003840;
+    box-shadow:0 0 30px rgba(129,236,255,0.3);
+}
+
+.secondary {
+    background:transparent;
+    border:1px solid rgba(129,236,255,0.3);
+    color:#81ecff;
+}
+
+.btn:hover {
+    transform:scale(0.96);
+}
+
+/* ---------- ASCII APP ---------- */
+#asciiApp {
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    opacity:0;
+    pointer-events:none;
+    transition:0.4s ease;
+    background:black;
+}
+
+#asciiApp.active {
+    opacity:1;
+    pointer-events:auto;
+}
+
+/* ---------- CANVAS ---------- */
+canvas {
+    position:absolute;
+    width:100%;
+    height:100%;
+}
+
+/* ---------- CONTROLS ---------- */
+.controls {
+    position:fixed;
+    bottom:30px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:12px;
+    padding:14px;
+    border-radius:16px;
+    background:rgba(30,30,30,0.6);
+    backdrop-filter:blur(20px);
+    box-shadow:0 8px 40px rgba(0,0,0,0.5);
+}
+
+.controls input,
+.controls select {
+    background:transparent;
+    color:white;
+}
+
+/* ---------- FADE IN ---------- */
+.fade-in {
+    animation:fade 0.6s ease;
+}
+
+@keyframes fade {
+    from {opacity:0;}
+    to {opacity:1;}
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+<div id="logo" style="cursor:pointer;">AsciiVision</div>
+<div style="opacity:0.6">Product</div>
+</nav>
+
+<div class="hero" id="hero">
+<h1>Transform Reality<br><span class="highlight">into Art</span></h1>
+
+<div style="margin-top:30px;">
+<button class="btn primary" id="cameraBtn">Use Camera</button>
+<button class="btn secondary" id="uploadBtn">Upload Image</button>
+</div>
+</div>
+
+<!-- ASCII ENGINE -->
+<div id="asciiApp">
+<canvas id="canvas"></canvas>
+
+<div class="controls">
+Density <input type="range" id="density" min="10" max="120" value="40">
+Exposure <input type="range" id="exposure" min="0.5" max="2" step="0.1" value="1">
+
+<select id="color">
+<option value="white">White</option>
+<option value="lime">Matrix</option>
+<option value="orange">Retro</option>
+</select>
+
+<label><input type="checkbox" id="enhanced"> Enhanced</label>
+<label><input type="checkbox" id="colorize"> Color</label>
+
+<button id="saveBtn">Save</button>
+<button id="exitBtn">Exit</button>
+</div>
+
+<input type="file" id="fileInput" hidden>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const asciiApp = document.getElementById("asciiApp");
+const hero = document.getElementById("hero");
+
+const density = document.getElementById("density");
+const exposure = document.getElementById("exposure");
+const color = document.getElementById("color");
+
+const enhanced = document.getElementById("enhanced");
+const colorize = document.getElementById("colorize");
+
+const video = document.createElement("video");
+let source = null;
+
+/* 🔥 ADD IT RIGHT HERE */
+const logo = document.getElementById("logo");
+
+logo.onclick = () => {
+
+    // stop camera if running
+    if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+    }
+
+    // reset state
+    source = null;
+
+    // UI reset
+    asciiApp.classList.remove("active");
+    hero.classList.remove("hidden");
+};
+
+const chars = " .:-=+*#%@";
+
+/* ---------- START CAMERA ---------- */
+cameraBtn.onclick = async () => {
+const stream = await navigator.mediaDevices.getUserMedia({video:true});
+video.srcObject = stream;
+
+video.onloadeddata = () => {
+video.play();
+source = video;
+start();
+};
+};
+
+/* ---------- UPLOAD ---------- */
+uploadBtn.onclick = () => fileInput.click();
+
+fileInput.onchange = e => {
+let img = new Image();
+img.src = URL.createObjectURL(e.target.files[0]);
+
+img.onload = () => {
+source = img;
+start();
+};
+};
+
+/* ---------- START ---------- */
+function start(){
+hero.classList.add("hidden");
+asciiApp.classList.add("active");
+requestAnimationFrame(draw);
+}
+
+/* ---------- EXIT ---------- */
+exitBtn.onclick = ()=>{
+asciiApp.classList.remove("active");
+hero.classList.remove("hidden");
+};
+
+/* ---------- DRAW ---------- */
+function draw(){
+if(!source) return;
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+ctx.drawImage(source,0,0,canvas.width,canvas.height);
+
+let data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+
+ctx.fillStyle="black";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+
+let step = Math.max(2, Math.floor(200 / density.value));
+
+ctx.font = (step * 1.8) + "px monospace";
+ctx.textBaseline="top";
+
+for(let y=0;y<canvas.height;y+=step){
+for(let x=0;x<canvas.width;x+=step){
+
+let i=(y*canvas.width+x)*4;
+let r=data[i],g=data[i+1],b=data[i+2];
+
+let e = +exposure.value;
+r*=e; g*=e; b*=e;
+
+if(enhanced.checked){ r*=1.2; g*=1.2; b*=1.2; }
+
+let lum=0.299*r+0.587*g+0.114*b;
+let char=chars[Math.floor(lum/255*(chars.length-1))];
+
+ctx.fillStyle = colorize.checked 
+? `rgb(${r},${g},${b})` 
+: color.value;
+
+ctx.fillText(char,x,y);
+}
+}
+
+requestAnimationFrame(draw);
+}
+
+/* ---------- SAVE ---------- */
+saveBtn.onclick = ()=>{
+let link=document.createElement("a");
+link.href=canvas.toDataURL();
+link.download="ascii.png";
+link.click();
+};
+</script>
+
+</body>
+</html>
